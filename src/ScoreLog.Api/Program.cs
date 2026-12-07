@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using ScoreLog.Api.Data;
+using ScoreLog.Api.Matches;
 using ScoreLog.Api.Players;
 using ScoreLog.Api.Security;
 
@@ -29,6 +31,16 @@ builder.Services.ConfigureOptions<ConfigureJwtBearer>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddAuthorization();
 
+// Match tickets prove that the server started a match. Separate key and audience from the access token.
+builder.Services.AddOptions<TicketOptions>()
+    .BindConfiguration(TicketOptions.Section)
+    .ValidateDataAnnotations()
+    .Validate<IOptions<JwtOptions>>(
+        (tickets, jwt) => tickets.SigningKey != jwt.Value.SigningKey,
+        "Tickets:SigningKey must be different from Jwt:SigningKey.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<MatchTicketService>();
+
 var app = builder.Build();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
@@ -51,6 +63,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthChecks("/health");
 app.MapPlayerEndpoints();
+app.MapMatchEndpoints();
 
 await app.RunAsync();
 

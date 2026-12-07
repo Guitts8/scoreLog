@@ -29,7 +29,8 @@ public class ScoreLogApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly string _databaseName = $"scorelog_test_{Guid.NewGuid():N}";
 
     /// <summary>Controllable clock injected as the application's <see cref="TimeProvider"/>.</summary>
-    public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
+    /// <remarks>Starts at a whole microsecond, the precision PostgreSQL stores, so round-trips compare equal.</remarks>
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(DateTimeOffset.UtcNow.Ticks / 10 * 10, TimeSpan.Zero));
 
     /// <summary>Connection string of this factory's private database.</summary>
     public string ConnectionString => new NpgsqlConnectionStringBuilder(_serverConnection) { Database = _databaseName }.ConnectionString;
@@ -40,6 +41,7 @@ public class ScoreLogApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         ["ConnectionStrings:Default"] = ConnectionString,
         ["Database:MigrateOnStartup"] = "false",
         ["Jwt:SigningKey"] = TestKeys.Jwt,
+        ["Tickets:SigningKey"] = TestKeys.Ticket,
     };
 
     /// <inheritdoc />

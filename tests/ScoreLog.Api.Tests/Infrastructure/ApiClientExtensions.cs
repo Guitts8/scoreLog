@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using ScoreLog.Api.Matches;
 using ScoreLog.Api.Players;
 
 namespace ScoreLog.Api.Tests.Infrastructure;
@@ -24,6 +25,18 @@ public static class ApiClientExtensions
         var player = (await response.Content.ReadFromJsonAsync<RegisterPlayerResponse>(Ct))!;
         client.UseToken(player.AccessToken);
         return player;
+    }
+
+    public static Task<HttpResponseMessage> PostStartMatchAsync(this HttpClient client) =>
+        client.PostAsync(new Uri("/matches", UriKind.Relative), content: null, Ct);
+
+    /// <summary>Starts a match as the client's current player.</summary>
+    public static async Task<StartMatchResponse> StartMatchAsync(this HttpClient client)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        using var response = await client.PostStartMatchAsync();
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<StartMatchResponse>(Ct))!;
     }
 
     public static HttpClient UseToken(this HttpClient client, string token)
