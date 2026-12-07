@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>scoreLog · Leaderboard</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="report-header">
+      <div class="brand"><b>scoreLog</b><span>Leaderboard</span></div>
+      <h1>Leaderboard</h1>
+      <dl class="meta">
+        <div><dt>Players listed</dt><dd id="meta-count">–</dd></div>
+        <div><dt>Top score</dt><dd id="meta-top">–</dd></div>
+        <div><dt>Updated (UTC)</dt><dd id="meta-updated">–</dd></div>
+        <div><dt>Source</dt><dd>GET /leaderboard</dd></div>
+      </dl>
+    </header>
+
+    <section aria-labelledby="ranking-title">
+      <h2 id="ranking-title"><span class="num">1</span>Ranking</h2>
+      <p class="lead">Best verified score per player. Ties go to whoever reached the score first.</p>
+      <table>
+        <thead>
+          <tr><th class="num-col rank">Rank</th><th>Player</th><th class="num-col">Score</th><th>Achieved (UTC)</th></tr>
+        </thead>
+        <tbody id="rows">
+          <tr><td colspan="4" class="status">Loading…</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="rules-title">
+      <h2 id="rules-title"><span class="num">2</span>How a score gets here</h2>
+      <ol class="rules">
+        <li><span class="ref">2.1</span> The server starts the match on its own clock and hands the game a signed ticket.</li>
+        <li><span class="ref">2.2</span> The score is accepted once per ticket, only from the player who started the match.</li>
+        <li><span class="ref">2.3</span> Scores that are impossible for the time the match lasted are refused and kept for audit.</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

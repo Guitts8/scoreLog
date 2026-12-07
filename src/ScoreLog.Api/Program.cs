@@ -74,12 +74,17 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await scope.ServiceProvider.GetRequiredService<ScoreLogDbContext>().Database.MigrateAsync();
 }
 
+app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
 app.UseAuthentication();
 app.UseRateLimiter(); // after authentication, so the per-player policy can see who is calling
 app.UseAuthorization();
+
+// The leaderboard page: static files, also subject to the global rate limit.
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 if (app.Environment.IsDevelopment())
 {
