@@ -39,6 +39,7 @@ public class ScoreLogApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         ["ConnectionStrings:Default"] = ConnectionString,
         ["Database:MigrateOnStartup"] = "false",
+        ["Jwt:SigningKey"] = TestKeys.Jwt,
     };
 
     /// <inheritdoc />

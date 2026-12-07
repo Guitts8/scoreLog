@@ -1,10 +1,14 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using ScoreLog.Api.Data;
+using ScoreLog.Api.Players;
+using ScoreLog.Api.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddDbContext<ScoreLogDbContext>((services, options) =>
 {
@@ -14,6 +18,16 @@ builder.Services.AddDbContext<ScoreLogDbContext>((services, options) =>
 });
 
 builder.Services.AddHealthChecks().AddDbContextCheck<ScoreLogDbContext>();
+
+// Access tokens (JWT) identify the player.
+builder.Services.AddOptions<JwtOptions>()
+    .BindConfiguration(JwtOptions.Section)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddSingleton<PlayerTokenIssuer>();
+builder.Services.ConfigureOptions<ConfigureJwtBearer>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
@@ -27,12 +41,16 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
 app.MapHealthChecks("/health");
+app.MapPlayerEndpoints();
 
 await app.RunAsync();
 
