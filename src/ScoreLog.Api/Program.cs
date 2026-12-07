@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ScoreLog.Api.Data;
+using ScoreLog.Api.Leaderboard;
 using ScoreLog.Api.Matches;
 using ScoreLog.Api.Players;
 using ScoreLog.Api.Scores;
@@ -78,6 +79,7 @@ app.MapHealthChecks("/health");
 app.MapPlayerEndpoints();
 app.MapMatchEndpoints();
 app.MapScoreEndpoints();
+app.MapLeaderboardEndpoints();
 
 await app.RunAsync();
 
