@@ -55,6 +55,16 @@ builder.Services.AddOptions<ScoreRules>()
     .ValidateOnStart();
 builder.Services.AddSingleton<ScorePlausibility>();
 
+// Rate limiting: per client address for everything, per player for gameplay.
+builder.Services.AddOptions<RateLimitSettings>()
+    .BindConfiguration(RateLimitSettings.Section)
+    .ValidateDataAnnotations()
+    .Validate(limits => IsValid(limits.PerIp) && IsValid(limits.Registration) && IsValid(limits.PerPlayer),
+        "Every RateLimits entry needs a positive PermitLimit and Window.")
+    .ValidateOnStart();
+builder.Services.AddRateLimiter(_ => { });
+builder.Services.ConfigureOptions<RateLimiting>();
+
 var app = builder.Build();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
@@ -68,6 +78,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 
 app.UseAuthentication();
+app.UseRateLimiter(); // after authentication, so the per-player policy can see who is calling
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
@@ -82,6 +93,8 @@ app.MapScoreEndpoints();
 app.MapLeaderboardEndpoints();
 
 await app.RunAsync();
+
+static bool IsValid(FixedWindowSettings window) => window.PermitLimit > 0 && window.Window > TimeSpan.Zero;
 
 /// <summary>Entry point; declared partial so integration tests can reference it.</summary>
 public partial class Program;

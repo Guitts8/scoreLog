@@ -22,6 +22,7 @@ public static class MatchEndpoints
     {
         routes.MapPost("/matches", StartAsync)
             .RequireAuthorization()
+            .RequireRateLimiting(RateLimiting.PlayerPolicy)
             .WithName("StartMatch")
             .WithSummary("Starts a match on the server clock and returns its signed ticket.");
         return routes;

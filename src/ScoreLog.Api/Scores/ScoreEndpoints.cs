@@ -25,6 +25,7 @@ public static partial class ScoreEndpoints
     {
         routes.MapPost("/scores", SubmitAsync)
             .RequireAuthorization()
+            .RequireRateLimiting(RateLimiting.PlayerPolicy)
             .WithName("SubmitScore")
             .WithSummary("Finishes a match by redeeming its ticket with the final score.");
         return routes;

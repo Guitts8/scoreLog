@@ -42,6 +42,10 @@ public class ScoreLogApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         ["Database:MigrateOnStartup"] = "false",
         ["Jwt:SigningKey"] = TestKeys.Jwt,
         ["Tickets:SigningKey"] = TestKeys.Ticket,
+        // Generous limits by default: most tests send many requests from the same (fake) address.
+        ["RateLimits:PerIp:PermitLimit"] = "1000000",
+        ["RateLimits:Registration:PermitLimit"] = "1000000",
+        ["RateLimits:PerPlayer:PermitLimit"] = "1000000",
     };
 
     /// <inheritdoc />

@@ -31,6 +31,7 @@ public static class PlayerEndpoints
     public static IEndpointRouteBuilder MapPlayerEndpoints(this IEndpointRouteBuilder routes)
     {
         routes.MapPost("/players", RegisterAsync)
+            .RequireRateLimiting(RateLimiting.RegistrationPolicy)
             .WithName("RegisterPlayer")
             .WithSummary("Registers a guest player and returns an access token.");
 
