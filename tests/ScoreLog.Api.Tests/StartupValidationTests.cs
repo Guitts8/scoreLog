@@ -10,7 +10,10 @@ public sealed class StartupValidationTests
     [InlineData("Jwt:SigningKey", "short")]
     [InlineData("Tickets:SigningKey", "")]
     [InlineData("Tickets:SigningKey", TestKeys.Jwt)] // same key for both token kinds
-    public async Task Startup_WithUnsafeKeyConfiguration_Fails(string key, string value)
+    [InlineData("ScoreRules:MinMatchDuration", "00:40:00")] // longer than the maximum
+    [InlineData("ScoreRules:MaxMatchDuration", "02:00:00")] // longer than a ticket lives
+    [InlineData("ScoreRules:MaxPointsPerSecond", "0")]
+    public async Task Startup_WithUnsafeConfiguration_Fails(string key, string value)
     {
         await using var factory = new OverridingFactory(key, value);
 
@@ -22,7 +25,7 @@ public sealed class StartupValidationTests
         Assert.NotNull(error);
         var failures = error is AggregateException aggregate ? aggregate.Flatten().InnerExceptions : [error];
         Assert.Contains(failures, failure => failure is OptionsValidationException);
-        if (value.Length > 0)
+        if (key.EndsWith("SigningKey", StringComparison.Ordinal) && value.Length > 0)
         {
             Assert.DoesNotContain(value, error.ToString(), StringComparison.Ordinal); // never echo secrets
         }

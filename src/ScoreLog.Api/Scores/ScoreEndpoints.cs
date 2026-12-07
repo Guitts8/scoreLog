@@ -18,7 +18,7 @@ public sealed record SubmitScoreRequest(string? Ticket, long? Score);
 public sealed record SubmitScoreResponse(Guid MatchId, long Score);
 
 /// <summary>Score submission.</summary>
-public static class ScoreEndpoints
+public static partial class ScoreEndpoints
 {
     /// <summary>Maps the score endpoints.</summary>
     public static IEndpointRouteBuilder MapScoreEndpoints(this IEndpointRouteBuilder routes)
@@ -32,21 +32,26 @@ public static class ScoreEndpoints
 
     /// <summary>
     /// Redeems a match ticket. Order of checks: shape of the request, ticket signature, ticket owner,
-    /// then the single atomic state change that makes the ticket single-use.
+    /// plausibility of the score, then the single atomic state change that makes the ticket single-use.
     /// </summary>
     public static async Task<Results<Created<SubmitScoreResponse>, ValidationProblem, ProblemHttpResult>> SubmitAsync(
         SubmitScoreRequest request,
         ClaimsPrincipal user,
         ScoreLogDbContext db,
         MatchTicketService tickets,
+        ScorePlausibility plausibility,
         TimeProvider clock,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(tickets);
+        ArgumentNullException.ThrowIfNull(plausibility);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+        var logger = loggerFactory.CreateLogger(typeof(ScoreEndpoints));
 
         var errors = new Dictionary<string, string[]>();
         if (string.IsNullOrWhiteSpace(request.Ticket))
@@ -74,22 +79,55 @@ public static class ScoreEndpoints
         var score = request.Score!.Value;
         var now = clock.GetUtcNow();
 
+        var startedAt = await db.Matches
+            .Where(m => m.Id == ticket.MatchId && m.PlayerId == ticket.PlayerId && m.Status == MatchStatus.Pending)
+            .Select(m => (DateTimeOffset?)m.StartedAt)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (startedAt is null)
+        {
+            return AlreadyUsed();
+        }
+
+        // Duration from server timestamps only. StartedAt never changes, so evaluating before the update is safe.
+        var verdict = plausibility.Evaluate(now - startedAt.Value, score);
+        var newStatus = verdict.IsAccepted ? MatchStatus.Accepted : MatchStatus.Rejected;
+
         // The whole anti-replay defence is this WHERE clause: only a Pending match can change state, and
         // PostgreSQL row locking guarantees that, among concurrent submissions, exactly one sees it Pending.
+        // A rejected score also spends the ticket, so a cheater cannot probe the limits by retrying it.
         var updated = await db.Matches
             .Where(m => m.Id == ticket.MatchId && m.PlayerId == ticket.PlayerId && m.Status == MatchStatus.Pending)
             .ExecuteUpdateAsync(
                 setters => setters
-                    .SetProperty(m => m.Status, MatchStatus.Accepted)
+                    .SetProperty(m => m.Status, newStatus)
                     .SetProperty(m => m.Score, score)
-                    .SetProperty(m => m.FinishedAt, now),
+                    .SetProperty(m => m.FinishedAt, now)
+                    .SetProperty(m => m.RejectionReason, verdict.Reason),
                 cancellationToken);
 
         if (updated == 0)
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "This match ticket has already been used.");
+            return AlreadyUsed();
+        }
+
+        if (!verdict.IsAccepted)
+        {
+            Log.ScoreRejected(logger, ticket.MatchId, ticket.PlayerId, score, verdict.Reason!);
+
+            // Deliberately vague: telling the client which rule failed would help it tune the next fake score.
+            return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Score rejected.");
         }
 
         return TypedResults.Created((string?)null, new SubmitScoreResponse(ticket.MatchId, score));
+    }
+
+    private static ProblemHttpResult AlreadyUsed() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "This match ticket has already been used.");
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning,
+            Message = "Rejected score {Score} for match {MatchId} of player {PlayerId}: {Reason}")]
+        public static partial void ScoreRejected(ILogger logger, Guid matchId, Guid playerId, long score, string reason);
     }
 }

@@ -42,6 +42,18 @@ builder.Services.AddOptions<TicketOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton<MatchTicketService>();
 
+// Plausibility rules: game-design limits on what a real match can score.
+builder.Services.AddOptions<ScoreRules>()
+    .BindConfiguration(ScoreRules.Section)
+    .ValidateDataAnnotations()
+    .Validate(rules => rules.MinMatchDuration < rules.MaxMatchDuration,
+        "ScoreRules:MinMatchDuration must be shorter than ScoreRules:MaxMatchDuration.")
+    .Validate<IOptions<TicketOptions>>(
+        (rules, tickets) => rules.MaxMatchDuration <= tickets.Value.Lifetime,
+        "ScoreRules:MaxMatchDuration cannot exceed Tickets:Lifetime, or long matches could never be submitted.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<ScorePlausibility>();
+
 var app = builder.Build();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))

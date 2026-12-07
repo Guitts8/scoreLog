@@ -11,13 +11,16 @@ public sealed class ScoreSubmissionTests(ScoreLogApiFactory factory) : IClassFix
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    /// <summary>Long enough for the default plausibility rules to accept the small scores used here.</summary>
+    private static readonly TimeSpan PlausibleDuration = TimeSpan.FromSeconds(30);
+
     [Fact]
     public async Task Submit_WithValidTicket_StoresAcceptedScore()
     {
         using var client = factory.CreateClient();
         await client.RegisterAsync();
         var match = await client.StartMatchAsync();
-        factory.Clock.Advance(TimeSpan.FromSeconds(30));
+        factory.Clock.Advance(PlausibleDuration);
 
         using var response = await client.PostScoreAsync(match.Ticket, 100);
 
@@ -116,6 +119,7 @@ public sealed class ScoreSubmissionTests(ScoreLogApiFactory factory) : IClassFix
         var victimMatch = await victim.StartMatchAsync();
         using var attacker = factory.CreateClient();
         await attacker.RegisterAsync();
+        factory.Clock.Advance(PlausibleDuration);
 
         using var stolen = await attacker.PostScoreAsync(victimMatch.Ticket, 10);
         using var legit = await victim.PostScoreAsync(victimMatch.Ticket, 20);
@@ -145,6 +149,7 @@ public sealed class ScoreSubmissionTests(ScoreLogApiFactory factory) : IClassFix
         using var client = factory.CreateClient();
         await client.RegisterAsync();
         var match = await client.StartMatchAsync();
+        factory.Clock.Advance(PlausibleDuration);
 
         using var first = await client.PostScoreAsync(match.Ticket, 50);
         using var replay = await client.PostScoreAsync(match.Ticket, 5000);
@@ -160,6 +165,7 @@ public sealed class ScoreSubmissionTests(ScoreLogApiFactory factory) : IClassFix
         using var client = factory.CreateClient();
         await client.RegisterAsync();
         var match = await client.StartMatchAsync();
+        factory.Clock.Advance(PlausibleDuration);
 
         // 20 simultaneous redemptions of one ticket, each with a different score.
         var responses = await Task.WhenAll(Enumerable.Range(1, 20).Select(i => client.PostScoreAsync(match.Ticket, i)));
