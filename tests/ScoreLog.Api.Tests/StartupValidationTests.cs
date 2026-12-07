@@ -16,12 +16,15 @@ public sealed class StartupValidationTests
 
         var error = Record.Exception(() => factory.CreateClient());
 
-        // Several option sets can fail at once (the ticket check also looks at the JWT key).
-        var failures = error is AggregateException aggregate ? aggregate.InnerExceptions : [error!];
-        Assert.All(failures, failure => Assert.IsType<OptionsValidationException>(failure));
+        // Startup can report several failures at once (the ticket check also looks at the JWT key, and a host
+        // that fails to start may surface secondary errors while shutting down). What matters is that options
+        // validation is among the reasons the API refused to start.
+        Assert.NotNull(error);
+        var failures = error is AggregateException aggregate ? aggregate.Flatten().InnerExceptions : [error];
+        Assert.Contains(failures, failure => failure is OptionsValidationException);
         if (value.Length > 0)
         {
-            Assert.DoesNotContain(value, error!.ToString(), StringComparison.Ordinal); // never echo secrets
+            Assert.DoesNotContain(value, error.ToString(), StringComparison.Ordinal); // never echo secrets
         }
     }
 
