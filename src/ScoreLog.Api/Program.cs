@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using ScoreLog.Api.Data;
 using ScoreLog.Api.Matches;
 using ScoreLog.Api.Players;
+using ScoreLog.Api.Scores;
 using ScoreLog.Api.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -64,6 +65,7 @@ if (app.Environment.IsDevelopment())
 app.MapHealthChecks("/health");
 app.MapPlayerEndpoints();
 app.MapMatchEndpoints();
+app.MapScoreEndpoints();
 
 await app.RunAsync();
 

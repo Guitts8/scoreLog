@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using ScoreLog.Api.Matches;
 using ScoreLog.Api.Players;
+using ScoreLog.Api.Scores;
 
 namespace ScoreLog.Api.Tests.Infrastructure;
 
@@ -38,6 +39,9 @@ public static class ApiClientExtensions
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<StartMatchResponse>(Ct))!;
     }
+
+    public static Task<HttpResponseMessage> PostScoreAsync(this HttpClient client, string? ticket, long? score) =>
+        client.PostAsJsonAsync("/scores", new SubmitScoreRequest(ticket, score), Ct);
 
     public static HttpClient UseToken(this HttpClient client, string token)
     {
