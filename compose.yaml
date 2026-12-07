@@ -1,0 +1,39 @@
+# Local development stack: PostgreSQL + the API.
+#   docker compose up --build     -> API on http://localhost:8080 (leaderboard page at /)
+#   docker compose up -d db       -> only the database, e.g. to run `dotnet test` against it
+#
+# Every secret below has a DEV-ONLY default. Never reuse these values outside your machine:
+# set real ones in a .env file (git-ignored) or in your deployment's secret store.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: scorelog
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "127.0.0.1:5432:5432" # loopback only: not reachable from other machines
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d scorelog"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=scorelog;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}"
+      Database__MigrateOnStartup: "true"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-dev-only-jwt-key-NEVER-use-in-production-0001}
+      Tickets__SigningKey: ${TICKET_SIGNING_KEY:-dev-only-ticket-key-NEVER-use-in-production-01}
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  db-data:
