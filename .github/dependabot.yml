@@ -1,10 +1,15 @@
 # Weekly update PRs for every kind of dependency in the repo, so security fixes are not missed.
+# Major versions (e.g. .NET 10 -> 11) are ignored: moving to a new .NET release touches the SDK, the
+# packages and the Docker images together, so it is a deliberate migration, not a bot PR.
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       dotnet:
         patterns: ["*"]
@@ -12,7 +17,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
